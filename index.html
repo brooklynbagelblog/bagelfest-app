@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>BagelFest App</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Karla:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
+
+  :root{
+    --cream:#F6EFDE;
+    --paper:#FFFCF4;
+    --crust:#7A4A22;
+    --crust-dark:#4A2C13;
+    --ink:#241A10;
+    --lox:#E2805E;
+    --lox-dark:#C5603E;
+    --mustard:#D9A017;
+    --sesame:#DDC79A;
+    --line: rgba(36,26,16,0.14);
+    --shadow: 0 8px 24px rgba(74,44,19,0.14);
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; height:100%;}
+  body{
+    font-family:'Karla', sans-serif;
+    background:var(--crust-dark);
+    color:var(--ink);
+    display:flex;
+    justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .phone{
+    width:100%;
+    max-width:430px;
+    min-height:100vh;
+    background:var(--cream);
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    background:var(--crust);
+    background-image:
+      radial-gradient(circle at 15% 30%, rgba(255,255,255,0.05) 0, transparent 45%),
+      radial-gradient(circle at 85% 70%, rgba(255,255,255,0.04) 0, transparent 40%);
+    color:var(--paper);
+    padding:18px 18px 12px;
+    position:relative;
+    z-index:5;
+    box-shadow: 0 3px 0 var(--crust-dark);
+  }
+  .brand-row{display:flex; align-items:baseline; justify-content:space-between; gap:8px;}
+  .brand{
+    font-family:'Big Shoulders Display', sans-serif;
+    font-weight:800;
+    font-size:28px;
+    letter-spacing:0.5px;
+    line-height:0.9;
+    text-transform:uppercase;
+  }
+  .brand span{color:var(--mustard);}
+  .brand-sub{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    letter-spacing:1.3px;
+    text-transform:uppercase;
+    color:var(--sesame);
+    margin-top:4px;
+  }
+  .day-pill{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9.5px;
+    letter-spacing:0.4px;
+    background:rgba(255,255,255,0.12);
+    border:1px solid rgba(255,255,255,0.25);
+    color:var(--paper);
+    padding:5px 8px;
+    border-radius:20px;
+    white-space:nowrap;
+    cursor:pointer;
+  }
+  .data-note{
+    margin-top:9px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9.5px;
+    letter-spacing:0.3px;
+    color:rgba(246,239,222,0.6);
+    display:flex; align-items:center; gap:6px;
+  }
+  .data-note .dot{width:6px; height:6px; border-radius:50%; background:var(--mustard); flex-shrink:0;}
+  .data-note.live .dot{background:#7FCB86;}
+
+  /* ---------- CONTENT ---------- */
+  main{
+    flex:1;
+    overflow-y:auto;
+    padding-bottom:88px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .view{display:none; padding:16px 16px 8px;}
+  .view.active{display:block; animation:fadeIn .18s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+
+  .section-title{
+    font-family:'Big Shoulders Display', sans-serif;
+    font-weight:700;
+    font-size:22px;
+    text-transform:uppercase;
+    letter-spacing:0.3px;
+    margin:4px 0 2px;
+    color:var(--crust-dark);
+  }
+  .section-note{
+    font-size:12.5px;
+    color:var(--crust);
+    margin-bottom:14px;
+    line-height:1.4;
+  }
+
+  /* ---------- MAP ---------- */
+  .map-wrap{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:10px;
+    box-shadow:var(--shadow);
+  }
+  svg#venueMap{width:100%; height:auto; display:block; touch-action:manipulation;}
+  .pin{cursor:pointer;}
+  .pin circle.dot{transition: r .12s ease, filter .12s ease;}
+  .pin:active circle.dot, .pin.selected circle.dot{filter:brightness(1.12);}
+  .pin.selected circle.ring{stroke-width:3;}
+  .pin text{
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:600;
+    fill:var(--paper);
+    text-anchor:middle;
+    dominant-baseline:central;
+    pointer-events:none;
+  }
+  .zone-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:8.5px;
+    letter-spacing:0.5px;
+    fill:var(--crust);
+    text-transform:uppercase;
+    opacity:0.65;
+  }
+
+  .legend{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    margin-top:12px;
+    padding:0 2px;
+  }
+  .legend-item{
+    display:flex; align-items:center; gap:6px;
+    font-size:11.5px; color:var(--crust-dark); font-weight:500;
+  }
+  .legend-swatch{width:11px; height:11px; border-radius:50%; flex-shrink:0;}
+
+  /* ---------- CARDS (shared) ---------- */
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:13px 14px;
+    margin-bottom:11px;
+    display:flex;
+    gap:12px;
+    align-items:center;
+    box-shadow:0 2px 6px rgba(74,44,19,0.06);
+    cursor:pointer;
+    transition:transform .1s ease;
+  }
+  .card:active{transform:scale(0.98);}
+
+  .thumb{
+    width:54px; height:54px;
+    border-radius:50%;
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.05);
+  }
+  .thumb .hole{
+    width:16px; height:16px; border-radius:50%;
+    background:var(--paper);
+  }
+  .card-body{flex:1; min-width:0;}
+  .card-title{font-weight:700; font-size:14.5px; color:var(--crust-dark);}
+  .card-sub{font-size:11.5px; color:var(--crust); margin-top:2px;}
+  .card-tag{
+    display:inline-block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9.5px;
+    letter-spacing:0.4px;
+    text-transform:uppercase;
+    color:var(--lox-dark);
+    background:rgba(226,128,94,0.14);
+    padding:2px 7px;
+    border-radius:20px;
+    margin-top:5px;
+  }
+  .chevron{color:var(--sesame); font-size:18px; flex-shrink:0;}
+
+  .tier-head{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--crust);
+    margin:18px 0 8px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .tier-head:first-of-type{margin-top:6px;}
+  .tier-head::after{content:""; flex:1; height:1px; background:var(--line);}
+
+  .sched-item{
+    display:flex; gap:12px;
+    padding:12px 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .sched-item:last-child{border-bottom:none;}
+  .sched-time{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px; font-weight:600;
+    color:var(--lox-dark);
+    width:56px; flex-shrink:0; padding-top:1px;
+  }
+  .sched-title{font-weight:700; font-size:14px; color:var(--crust-dark);}
+  .sched-loc{font-size:11.5px; color:var(--crust); margin-top:2px;}
+
+  .empty{
+    text-align:center; padding:30px 10px; color:var(--crust);
+    font-size:13px;
+  }
+
+  /* ---------- BOTTOM SHEET ---------- */
+  .scrim{
+    position:absolute; inset:0; background:rgba(36,26,16,0.45);
+    opacity:0; pointer-events:none; transition:opacity .2s ease; z-index:20;
+  }
+  .scrim.show{opacity:1; pointer-events:auto;}
+
+  .sheet{
+    position:absolute; left:0; right:0; bottom:0;
+    background:var(--paper);
+    border-radius:20px 20px 0 0;
+    max-height:80%;
+    transform:translateY(100%);
+    transition:transform .28s cubic-bezier(.32,.72,0,1);
+    z-index:21;
+    box-shadow:0 -8px 30px rgba(0,0,0,0.25);
+    display:flex; flex-direction:column;
+  }
+  .sheet.show{transform:translateY(0);}
+  .sheet-handle{width:36px; height:4px; background:var(--sesame); border-radius:4px; margin:10px auto 4px;}
+  .sheet-scroll{overflow-y:auto; padding:6px 20px 26px;}
+
+  .sheet-hero{
+    width:100%; height:130px; border-radius:14px;
+    margin-top:8px; margin-bottom:14px;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+  }
+  .sheet-hero .hole{width:44px; height:44px; border-radius:50%; background:var(--paper); box-shadow:inset 0 2px 4px rgba(0,0,0,0.08);}
+  .sheet-kicker{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px; letter-spacing:1px; text-transform:uppercase;
+    color:var(--lox-dark); font-weight:600;
+  }
+  .sheet-title{
+    font-family:'Big Shoulders Display', sans-serif;
+    font-weight:800; font-size:26px; color:var(--crust-dark);
+    line-height:1.02; margin:4px 0 8px;
+  }
+  .sheet-meta{font-size:12.5px; color:var(--crust); margin-bottom:14px;}
+  .sheet-desc{font-size:13.5px; line-height:1.55; color:var(--ink);}
+  .sheet-offering{
+    margin-top:16px; padding-top:14px; border-top:1px solid var(--line);
+  }
+  .sheet-offering-label{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; letter-spacing:1px;
+    text-transform:uppercase; color:var(--crust); margin-bottom:8px;
+  }
+  .btn-row{display:flex; gap:8px; margin-top:16px;}
+  .btn-map, .btn-link{
+    flex:1;
+    border:none; border-radius:12px; padding:13px;
+    font-family:'Karla',sans-serif; font-weight:700; font-size:13.5px;
+    cursor:pointer; text-align:center; text-decoration:none; display:block;
+  }
+  .btn-map{background:var(--crust); color:var(--paper);}
+  .btn-map:active{background:var(--crust-dark);}
+  .btn-link{background:var(--paper); color:var(--crust-dark); border:1.5px solid var(--crust);}
+  .sheet-close{
+    position:absolute; top:10px; right:14px;
+    width:28px; height:28px; border-radius:50%;
+    background:rgba(36,26,16,0.06);
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; color:var(--crust); cursor:pointer; z-index:2;
+  }
+
+  /* ---------- BOTTOM NAV ---------- */
+  nav{
+    position:absolute; left:0; right:0; bottom:0;
+    background:var(--paper);
+    border-top:1px solid var(--line);
+    display:flex;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    z-index:15;
+  }
+  .navbtn{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    background:none; border:none; padding:7px 2px;
+    font-family:'Karla', sans-serif; font-size:9.5px; font-weight:700;
+    letter-spacing:0.2px; text-transform:uppercase;
+    color:var(--sesame); cursor:pointer; position:relative;
+  }
+  .navbtn.active{color:var(--crust-dark);}
+  .navbtn.active::before{
+    content:""; position:absolute; top:-6px; left:50%; transform:translateX(-50%);
+    width:22px; height:3px; border-radius:3px; background:var(--lox);
+  }
+  .navbtn svg{width:20px; height:20px;}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+
+  <header>
+    <div class="brand-row">
+      <div>
+        <div class="brand" id="brandName">Bagel<span>Fest</span></div>
+        <div class="brand-sub" id="brandSub">Citi Field · Nov 15, 2026</div>
+      </div>
+      <div class="day-pill" id="switchEvent" title="Demo only: swap event data source">Switch demo event ⇄</div>
+    </div>
+    <div class="data-note" id="dataNote"><span class="dot"></span><span id="dataNoteText">Loading data…</span></div>
+  </header>
+
+  <main>
+
+    <section class="view active" id="view-map">
+      <div class="section-title">Venue map</div>
+      <div class="section-note">Tap any pin to see who's there. Numbers match the exhibitor &amp; sponsor directories.</div>
+      <div class="map-wrap">
+        <svg id="venueMap" viewBox="0 0 380 460"></svg>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-swatch" style="background:var(--crust)"></span>Exhibitor</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:var(--mustard)"></span>Sponsor</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:var(--lox)"></span>Stage / Speaker</div>
+      </div>
+    </section>
+
+    <section class="view" id="view-exhibitors">
+      <div class="section-title">Exhibitors</div>
+      <div class="section-note" id="exhibitorNote">Tap one for the full profile.</div>
+      <div id="exhibitorList"></div>
+    </section>
+
+    <section class="view" id="view-sponsors">
+      <div class="section-title">Sponsors</div>
+      <div class="section-note">The folks making this event possible.</div>
+      <div id="sponsorList"></div>
+    </section>
+
+    <section class="view" id="view-schedule">
+      <div class="section-title">Schedule</div>
+      <div class="section-note" id="scheduleNote">Full day, one track.</div>
+      <div class="card" style="display:block;">
+        <div id="scheduleList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-speakers">
+      <div class="section-title">Speakers</div>
+      <div class="section-note">Panelists, demo hosts &amp; industry voices.</div>
+      <div id="speakerList"></div>
+    </section>
+
+  </main>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-close" id="sheetClose">✕</div>
+    <div class="sheet-scroll" id="sheetContent"></div>
+  </div>
+
+  <nav>
+    <button class="navbtn active" data-view="map">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6v16l7-4 8 4 7-4V0l-7 4-8-4z"/><path d="M8 2v16M16 6v16"/></svg>
+      Map
+    </button>
+    <button class="navbtn" data-view="exhibitors">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+      Exhibitors
+    </button>
+    <button class="navbtn" data-view="sponsors">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 6.3L21 9.3l-4.5 4.4L17.6 21 12 17.8 6.4 21l1.1-7.3L3 9.3l6.1-1z"/></svg>
+      Sponsors
+    </button>
+    <button class="navbtn" data-view="schedule">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+      Schedule
+    </button>
+    <button class="navbtn" data-view="speakers">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 100 8 4 4 0 000-8z"/><path d="M4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1"/></svg>
+      Speakers
+    </button>
+  </nav>
+
+</div>
+
+<script>
+/* =========================================================================
+   DATA SOURCE CONFIG
+   -------------------------------------------------------------------------
+   Each event points to 4 published-Google-Sheet CSV URLs (File > Share >
+   Publish to web > CSV, one per tab: Exhibitors / Sponsors / Schedule /
+   Speakers). Paste real URLs here and the app pulls live data — no code
+   changes needed after that. Until a real URL is set, the app falls back
+   to the sample CSV text below it, so this demo works standalone.
+
+   Required columns per tab:
+     Exhibitors: id, name, category, x, y, blurb, offering
+     Sponsors:   id, tier, name, x, y, blurb, website
+     Schedule:   time, title, location
+     Speakers:   name, role, session
+   x / y are map-pin positions (0-380 horizontal, 0-460 vertical) placed
+   once per event when the floor plan is finalized.
+   ========================================================================= */
+
+const EVENTS = {
+  "ny2026": {
+    label: "BagelFest",
+    sub: "Citi Field · Nov 15, 2026",
+    exhibitorNote: "68 bagel makers, tool vendors & bakeries.",
+    scheduleNote: "Saturday, November 15 — Citi Field",
+    sheetUrls: {
+      exhibitors: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=0&single=true&output=csv",
+      sponsors: "",
+      schedule: "",
+      speakers: ""
+    },
+    fallback: {
+      exhibitors: `id,name,category,x,y,blurb,offering
+1,Kettle & Crust,Bakery · Boiled + Baked,70,120,"A father-daughter bakery from Riverdale hand-rolling and kettle-boiling small batches every morning.",Malted Rye Bagel
+2,Schmear Theory,Spreads & Schmears,150,90,"A schmear-only lab testing flavor combinations most shops won't touch.",Burnt Orange Cream Cheese Flight
+3,The Lox Exchange,Smoked Fish,230,70,"Third-generation smokehouse curing and slicing lox to order all day.",Hand-Sliced Nova Lox Board
+4,Everything But…,Seasoning & Toppings,305,110,"A spice company that reverse-engineered the everything-bagel blend.",Everything Bagel Breakfast Sandwich
+5,Brooklyn Boil Co.,Bakery Equipment,305,280,"Small-batch kettle and deck-oven builders for independent shops.",Live Kettle-Boil Demo
+6,Mama Yala's Bagels,Bakery · Wood-Fired,80,300,"Queens institution known for their wood-fired boards.",Za'atar Bagel with Labneh
+7,Flour City Milling,Ingredients,150,340,"Upstate mill supplying high-gluten bagel flour.",Flour Tasting Bar
+8,The Toast Line,Café Concept,230,360,"A fast-casual concept turning day-old bagels into griddled sandwiches.",Day-Old Bagel Melt`,
+      sponsors: `id,tier,name,x,y,blurb,website
+101,Presenting Sponsor,Empire Bagel Supply,190,40,"BagelFest's presenting sponsor for four years running.",https://example.com/empire
+102,Gold Sponsor,All Bake Technologies,340,200,"Maker of the deck ovens used on the demo stage.",https://example.com/allbake
+103,Gold Sponsor,CF Hospitality,40,200,"Citi Field's in-house hospitality group.",https://example.com/cfhospitality
+104,Silver Sponsor,Boro Cream Cheese Co.,190,420,"Small-batch cream cheese supplying every schmear station.",https://example.com/boro`,
+      schedule: `time,title,location
+9:00,Gates Open,Main Concourse
+9:30,Opening Remarks — New York's Bagel Ambassador,Main Stage
+10:15,Panel: Scaling a Bagel Shop Without Losing the Boil,Main Stage
+11:00,Live Demo: Wood-Fired vs. Deck Oven,Demo Stage
+12:30,Exhibitor Floor Peak Hours,Main Concourse
+1:15,Panel: The Everything Bagel Reinvented,Main Stage
+2:30,Tasting Bracket Finals,Demo Stage
+4:00,Closing Toast & Awards,Main Stage`,
+      speakers: `name,role,session
+Rena Okafor,"Owner, Kettle & Crust",Scaling a Bagel Shop Without Losing the Boil
+Dov Feingold,"Founder, Schmear Theory",The Everything Bagel Reinvented
+Priya Anand,"Head Miller, Flour City Milling",Wood-Fired vs. Deck Oven
+Marcus Choi,"VP, All Bake Technologies",Wood-Fired vs. Deck Oven`
+    }
+  },
+  "west": {
+    label: "BagelFest",
+    sub: "BagelFest West · TBD 2026",
+    exhibitorNote: "West coast exhibitor lineup — same app, new city.",
+    scheduleNote: "One day, one track — West edition",
+    sheetUrls: { exhibitors:"", sponsors:"", schedule:"", speakers:"" },
+    fallback: {
+      exhibitors: `id,name,category,x,y,blurb,offering
+1,Sunset Bagel Bar,Bakery · Steam-Baked,90,140,"An LA shop steam-baking bagels to hit an East-Coast chew in a dry climate.",Steam-Baked Sesame Bagel
+2,Coastal Cream Co.,Spreads & Schmears,220,100,"A California creamery making small-batch cultured cream cheese.",Cultured Cream Cheese Trio
+3,Pacific Smoke House,Smoked Fish,300,180,"Salmon smoked in-house daily using Pacific Northwest cedar.",Cedar-Smoked Salmon Board`,
+      sponsors: `id,tier,name,x,y,blurb,website
+101,Presenting Sponsor,Golden State Milling,190,40,"BagelFest West's founding presenting sponsor.",https://example.com/goldenstate`,
+      schedule: `time,title,location
+10:00,Gates Open,Main Concourse
+10:30,Opening Remarks,Main Stage
+11:30,Panel: Bagels Outside New York,Main Stage`,
+      speakers: `name,role,session
+Jordan Reyes,"Owner, Sunset Bagel Bar",Bagels Outside New York`
+    }
+  }
+};
+
+let currentEventKey = "ny2026";
+let usingLiveData = false;
+
+/* ---------------- LOAD ---------------- */
+const PARSE_OPTS = {header:true, skipEmptyLines:true, transformHeader: h => h.trim().toLowerCase()};
+
+async function fetchCsv(url, fallbackText){
+  if(url){
+    try{
+      const res = await fetch(url);
+      if(res.ok){
+        const text = await res.text();
+        const parsed = Papa.parse(text, PARSE_OPTS).data;
+        if(parsed.length){
+          usingLiveData = true;
+          return parsed;
+        }
+      }
+    }catch(e){ /* fall through to sample data */ }
+  }
+  return Papa.parse(fallbackText, PARSE_OPTS).data;
+}
+
+let exhibitors = [], sponsors = [], schedule = [], speakers = [];
+
+async function loadEvent(key){
+  usingLiveData = false;
+  const ev = EVENTS[key];
+  document.getElementById("dataNoteText").textContent = "Loading data…";
+
+  const [exRows, spRows, scRows, skRows] = await Promise.all([
+    fetchCsv(ev.sheetUrls.exhibitors, ev.fallback.exhibitors),
+    fetchCsv(ev.sheetUrls.sponsors, ev.fallback.sponsors),
+    fetchCsv(ev.sheetUrls.schedule, ev.fallback.schedule),
+    fetchCsv(ev.sheetUrls.speakers, ev.fallback.speakers)
+  ]);
+
+  exhibitors = exRows.filter(r=>r.name).map(r=>({
+    id:r.id, name:r.name, cat:r.category, x:+r.x, y:+r.y,
+    blurb:r.blurb, offering:r.offering, color:"var(--crust)"
+  }));
+  sponsors = spRows.filter(r=>r.name).map(r=>({
+    id:r.id, tier:r.tier, name:r.name, x:+r.x, y:+r.y,
+    blurb:r.blurb, website:r.website, color:"var(--mustard)"
+  }));
+  schedule = scRows.filter(r=>r.title).map(r=>({time:r.time, title:r.title, loc:r.location}));
+  speakers = skRows.filter(r=>r.name).map(r=>({name:r.name, role:r.role, session:r.session}));
+
+  document.getElementById("brandSub").textContent = ev.sub;
+  document.getElementById("exhibitorNote").textContent = ev.exhibitorNote;
+  document.getElementById("scheduleNote").textContent = ev.scheduleNote;
+
+  const noteEl = document.getElementById("dataNote");
+  noteEl.classList.toggle("live", usingLiveData);
+  document.getElementById("dataNoteText").textContent = usingLiveData
+    ? "Live from connected spreadsheet"
+    : "Sample data — connect a Google Sheet to go live";
+
+  renderAll();
+}
+
+/* ---------------- NAV ---------------- */
+const views = ["map","exhibitors","sponsors","schedule","speakers"];
+document.querySelectorAll(".navbtn").forEach(btn=>{
+  btn.addEventListener("click", ()=> showView(btn.dataset.view));
+});
+function showView(name){
+  views.forEach(v=>{
+    document.getElementById("view-"+v).classList.toggle("active", v===name);
+  });
+  document.querySelectorAll(".navbtn").forEach(b=> b.classList.toggle("active", b.dataset.view===name));
+}
+
+document.getElementById("switchEvent").addEventListener("click", ()=>{
+  currentEventKey = currentEventKey === "ny2026" ? "west" : "ny2026";
+  loadEvent(currentEventKey);
+});
+
+/* ---------------- RENDER ---------------- */
+function thumbHTML(color){
+  return `<div class="thumb" style="background:${color}"><div class="hole"></div></div>`;
+}
+
+function renderAll(){
+  renderExhibitors();
+  renderSponsors();
+  renderSchedule();
+  renderSpeakers();
+  renderMap();
+}
+
+function renderExhibitors(){
+  const list = document.getElementById("exhibitorList");
+  list.innerHTML = "";
+  if(!exhibitors.length){ list.innerHTML = `<div class="empty">No exhibitors loaded yet.</div>`; return; }
+  exhibitors.forEach(e=>{
+    const el = document.createElement("div");
+    el.className = "card";
+    el.innerHTML = `
+      ${thumbHTML(e.color)}
+      <div class="card-body">
+        <div class="card-title">#${e.id} · ${e.name}</div>
+        <div class="card-sub">${e.cat || ""}</div>
+        ${e.offering ? `<span class="card-tag">${e.offering.split(",")[0]}</span>` : ""}
+      </div>
+      <div class="chevron">›</div>`;
+    el.addEventListener("click", ()=> openSheet(e, "exhibitor"));
+    list.appendChild(el);
+  });
+}
+
+function renderSponsors(){
+  const list = document.getElementById("sponsorList");
+  list.innerHTML = "";
+  if(!sponsors.length){ list.innerHTML = `<div class="empty">No sponsors loaded yet.</div>`; return; }
+  const tierOrder = [...new Set(sponsors.map(s=>s.tier))];
+  tierOrder.forEach(tier=>{
+    const items = sponsors.filter(s=>s.tier===tier);
+    const head = document.createElement("div");
+    head.className = "tier-head";
+    head.textContent = tier;
+    list.appendChild(head);
+    items.forEach(s=>{
+      const el = document.createElement("div");
+      el.className = "card";
+      el.innerHTML = `
+        ${thumbHTML(s.color)}
+        <div class="card-body">
+          <div class="card-title">${s.name}</div>
+          <div class="card-sub">Booth #${s.id}</div>
+        </div>
+        <div class="chevron">›</div>`;
+      el.addEventListener("click", ()=> openSheet(s, "sponsor"));
+      list.appendChild(el);
+    });
+  });
+}
+
+function renderSchedule(){
+  const list = document.getElementById("scheduleList");
+  list.innerHTML = "";
+  if(!schedule.length){ list.innerHTML = `<div class="empty">No schedule loaded yet.</div>`; return; }
+  schedule.forEach(s=>{
+    const el = document.createElement("div");
+    el.className = "sched-item";
+    el.innerHTML = `
+      <div class="sched-time">${s.time}</div>
+      <div>
+        <div class="sched-title">${s.title}</div>
+        <div class="sched-loc">${s.loc || ""}</div>
+      </div>`;
+    list.appendChild(el);
+  });
+}
+
+function renderSpeakers(){
+  const list = document.getElementById("speakerList");
+  list.innerHTML = "";
+  if(!speakers.length){ list.innerHTML = `<div class="empty">No speakers loaded yet.</div>`; return; }
+  speakers.forEach(p=>{
+    const initials = p.name.split(" ").map(w=>w[0]).join("");
+    const el = document.createElement("div");
+    el.className = "card";
+    el.style.cursor = "default";
+    el.innerHTML = `
+      <div class="thumb" style="background:var(--lox); font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:16px;">${initials}</div>
+      <div class="card-body">
+        <div class="card-title">${p.name}</div>
+        <div class="card-sub">${p.role || ""}</div>
+        ${p.session ? `<span class="card-tag" style="color:var(--crust); background:rgba(122,74,34,0.12);">${p.session}</span>` : ""}
+      </div>`;
+    list.appendChild(el);
+  });
+}
+
+/* ---------------- MAP (SVG) ---------------- */
+const svg = document.getElementById("venueMap");
+const svgns = "http://www.w3.org/2000/svg";
+
+function makeEl(tag, attrs){
+  const el = document.createElementNS(svgns, tag);
+  for(const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+function getComputedColor(varStr){
+  const tmp = document.createElement("div");
+  tmp.style.color = varStr;
+  document.body.appendChild(tmp);
+  const c = getComputedStyle(tmp).color;
+  document.body.removeChild(tmp);
+  return c;
+}
+
+function drawPin(item){
+  const g = makeEl("g", {class:"pin", "data-id":item.id});
+  const ring = makeEl("circle", {class:"ring", cx:item.x, cy:item.y, r:15, fill:"none", stroke:getComputedColor(item.color), "stroke-width":2});
+  const dot = makeEl("circle", {class:"dot", cx:item.x, cy:item.y, r:12, fill:getComputedColor(item.color)});
+  const label = makeEl("text", {x:item.x, y:item.y, "font-size": item.isStage ? 9 : 11});
+  label.textContent = item.isStage ? "★" : item.id;
+  g.appendChild(ring); g.appendChild(dot); g.appendChild(label);
+  g.addEventListener("click", ()=>{
+    document.querySelectorAll(".pin").forEach(p=>p.classList.remove("selected"));
+    g.classList.add("selected");
+    if(item.isStage){ openStageSheet(); }
+    else { openSheet(item, item.tier ? "sponsor" : "exhibitor"); }
+  });
+  svg.appendChild(g);
+}
+
+function renderMap(){
+  svg.innerHTML = "";
+  const base = makeEl("g", {});
+  base.innerHTML = `
+    <rect x="0" y="0" width="380" height="460" rx="18" fill="#F1E7CF"/>
+    <ellipse cx="190" cy="225" rx="120" ry="150" fill="#DCEFD9" stroke="#B9D6B4" stroke-width="2"/>
+    <ellipse cx="190" cy="225" rx="70" ry="95" fill="#C7E5C2" stroke="#AFCFA9" stroke-width="1.5"/>
+    <rect x="150" y="205" width="80" height="40" rx="4" fill="#8FBF87" opacity="0.6"/>
+  `;
+  svg.appendChild(base);
+
+  const zoneLabels = [
+    {x:190, y:20, t:"MAIN GATE"},
+    {x:340, y:225, t:"E. CONCOURSE"},
+    {x:40, y:225, t:"W. CONCOURSE"},
+  ];
+  zoneLabels.forEach(z=>{
+    const t = makeEl("text", {x:z.x, y:z.y, class:"zone-label", "text-anchor":"middle"});
+    t.textContent = z.t;
+    svg.appendChild(t);
+  });
+
+  exhibitors.filter(e=>e.x && e.y).forEach(drawPin);
+  sponsors.filter(s=>s.x && s.y).forEach(drawPin);
+  drawPin({id:"stage", x:190, y:255, color:"var(--lox)", isStage:true});
+}
+
+/* ---------------- BOTTOM SHEET ---------------- */
+const sheet = document.getElementById("sheet");
+const scrim = document.getElementById("scrim");
+const sheetContent = document.getElementById("sheetContent");
+
+function openSheet(item, kind){
+  const kicker = kind === "sponsor" ? item.tier : item.cat;
+  sheetContent.innerHTML = `
+    <div class="sheet-hero" style="background:${item.color}"><div class="hole"></div></div>
+    <div class="sheet-kicker">${kind === "sponsor" ? "Sponsor" : "Exhibitor"} · Booth #${item.id}</div>
+    <div class="sheet-title">${item.name}</div>
+    <div class="sheet-meta">${kicker || ""}</div>
+    <div class="sheet-desc">${item.blurb || ""}</div>
+    ${item.offering ? `
+      <div class="sheet-offering">
+        <div class="sheet-offering-label">Featured at the booth</div>
+        <div class="card" style="cursor:default;">
+          ${thumbHTML(item.color)}
+          <div class="card-body"><div class="card-title" style="font-size:13.5px;">${item.offering}</div></div>
+        </div>
+      </div>` : ``}
+    <div class="btn-row">
+      <button class="btn-map" id="btnLocate">Show on map</button>
+      ${item.website ? `<a class="btn-link" href="${item.website}" target="_blank" rel="noopener">Visit website ↗</a>` : ``}
+    </div>
+  `;
+  document.getElementById("btnLocate").addEventListener("click", ()=>{
+    closeSheet();
+    showView("map");
+    document.querySelectorAll(".pin").forEach(p=>p.classList.remove("selected"));
+    const pin = document.querySelector(`.pin[data-id="${item.id}"]`);
+    if(pin) pin.classList.add("selected");
+  });
+  sheet.classList.add("show");
+  scrim.classList.add("show");
+}
+
+function openStageSheet(){
+  sheetContent.innerHTML = `
+    <div class="sheet-hero" style="background:var(--lox)"><div class="hole"></div></div>
+    <div class="sheet-kicker">Main Stage</div>
+    <div class="sheet-title">Today's Lineup</div>
+    <div class="sheet-meta">Check Schedule for full session times</div>
+    <div class="sheet-desc">Panels, demos and the closing toast all happen here throughout the day.</div>
+  `;
+  sheet.classList.add("show");
+  scrim.classList.add("show");
+}
+
+function closeSheet(){
+  sheet.classList.remove("show");
+  scrim.classList.remove("show");
+}
+document.getElementById("sheetClose").addEventListener("click", closeSheet);
+scrim.addEventListener("click", closeSheet);
+
+/* ---------------- INIT ---------------- */
+loadEvent(currentEventKey);
+</script>
+</body>
+</html>
