@@ -9,15 +9,23 @@
   @import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Karla:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
 
   :root{
-    --cream:#F6EFDE;
-    --paper:#FFFCF4;
-    --crust:#7A4A22;
-    --crust-dark:#4A2C13;
-    --ink:#241A10;
-    --lox:#E2805E;
-    --lox-dark:#C5603E;
-    --mustard:#D9A017;
-    --sesame:#DDC79A;
+    /* ---- BagelFest brand palette ---- */
+    --brand-orange:#F76500;
+    --brand-yellow:#FEC221;
+    --brand-red:#F94F00;
+    --brand-brown:#D2812E;
+    --brand-tan:#F7E2BF;
+
+    /* ---- functional tokens (same names used throughout the file) ---- */
+    --cream:#FFFFFF;        /* main app background */
+    --paper:#FFFFFF;        /* card / sheet surfaces */
+    --crust:var(--brand-brown);       /* exhibitor accent + secondary text */
+    --crust-dark:#3A2308;   /* heading ink — dark neutral, not in brand swatch, needed for legible text on white */
+    --ink:#241A10;          /* body text */
+    --lox:var(--brand-red);           /* stage/speaker accent */
+    --lox-dark:#D34300;     /* deepened red for small text labels */
+    --mustard:var(--brand-yellow);    /* sponsor accent */
+    --sesame:#C9A876;       /* muted tan for inactive nav/chevrons — deepened slightly from brand tan for legibility on white */
     --line: rgba(36,26,16,0.14);
     --shadow: 0 8px 24px rgba(74,44,19,0.14);
   }
@@ -26,7 +34,7 @@
   html,body{margin:0; padding:0; height:100%;}
   body{
     font-family:'Karla', sans-serif;
-    background:var(--crust-dark);
+    background:var(--brand-tan);
     color:var(--ink);
     display:flex;
     justify-content:center;
@@ -46,7 +54,7 @@
 
   /* ---------- HEADER ---------- */
   header{
-    background:#F76500;
+    background:var(--brand-orange);
     background-image:
       radial-gradient(circle at 15% 30%, rgba(255,255,255,0.05) 0, transparent 45%),
       radial-gradient(circle at 85% 70%, rgba(255,255,255,0.04) 0, transparent 40%);
@@ -54,7 +62,7 @@
     padding:18px 18px 12px;
     position:relative;
     z-index:5;
-    box-shadow: 0 3px 0 #C25200;
+    box-shadow: 0 3px 0 var(--brand-brown);
   }
   .brand-row{display:flex; align-items:baseline; justify-content:space-between; gap:8px;}
   .brand{
@@ -213,6 +221,7 @@
     width:16px; height:16px; border-radius:50%;
     background:var(--paper);
   }
+  .thumb-photo img{width:100%; height:100%; object-fit:cover; border-radius:50%;}
   .card-body{flex:1; min-width:0;}
   .card-title{font-weight:700; font-size:14.5px; color:var(--crust-dark);}
   .card-sub{font-size:11.5px; color:var(--crust); margin-top:2px;}
@@ -288,8 +297,9 @@
     width:100%; height:130px; border-radius:14px;
     margin-top:8px; margin-bottom:14px;
     display:flex; align-items:center; justify-content:center;
-    position:relative;
+    position:relative; overflow:hidden;
   }
+  .sheet-hero img{width:100%; height:100%; object-fit:cover;}
   .sheet-hero .hole{width:44px; height:44px; border-radius:50%; background:var(--paper); box-shadow:inset 0 2px 4px rgba(0,0,0,0.08);}
   .sheet-kicker{
     font-family:'IBM Plex Mono', monospace;
@@ -317,9 +327,9 @@
     font-family:'Karla',sans-serif; font-weight:700; font-size:13.5px;
     cursor:pointer; text-align:center; text-decoration:none; display:block;
   }
-  .btn-map{background:var(--crust); color:var(--paper);}
-  .btn-map:active{background:var(--crust-dark);}
-  .btn-link{background:var(--paper); color:var(--crust-dark); border:1.5px solid var(--crust);}
+  .btn-map{background:var(--brand-orange); color:var(--paper);}
+  .btn-map:active{background:var(--brand-brown);}
+  .btn-link{background:var(--paper); color:var(--brand-orange); border:1.5px solid var(--brand-orange);}
   .sheet-close{
     position:absolute; top:10px; right:14px;
     width:28px; height:28px; border-radius:50%;
@@ -456,11 +466,21 @@
    to the sample CSV text below it, so this demo works standalone.
 
    Required columns per tab:
-     Exhibitors: id, name, category, x, y, blurb, offering
-     Sponsors:   id, tier, name, x, y, blurb, website
+     Exhibitors: id, name, category, x, y, blurb, offering, photo, offering_photo
+     Sponsors:   id, tier, name, x, y, blurb, website, logo
      Schedule:   time, title, location, track   (track: e.g. Main Stage,
                  Industry Panels, Sessions — sessions are grouped by track)
-     Speakers:   name, role, company, bio, session
+     Speakers:   name, role, company, bio, session, photo
+
+   photo / logo / offering_photo columns hold an IMAGE URL. Two options:
+     1) Upload the image file into an /images folder in this same GitHub
+        repo, then use a relative path like "images/exhibitors/utopia.jpg"
+     2) Paste a direct link to an image hosted elsewhere (must be a direct
+        image URL ending like .jpg/.png, not a webpage — sponsor-provided
+        logos already hosted on their own site work fine here)
+   Leave the cell blank and the app shows a colored placeholder instead —
+   nothing breaks if a photo isn't ready yet.
+
    x / y are pin positions given as PERCENTAGES (0-100) of the map image's
    width/height — e.g. a booth centered a third of the way across and near
    the top would be x:33, y:12. Place them by eye against the venue map
@@ -582,14 +602,14 @@ async function loadEvent(key){
 
   exhibitors = exRows.filter(r=>r.name).map(r=>({
     id:r.id, name:r.name, cat:r.category, x:toCoord(r.x), y:toCoord(r.y),
-    blurb:r.blurb, offering:r.offering, color:"var(--crust)"
+    blurb:r.blurb, offering:r.offering, photo:r.photo, offeringphoto:r.offering_photo, color:"var(--crust)"
   }));
   sponsors = spRows.filter(r=>r.name).map(r=>({
     id:r.id, tier:r.tier, name:r.name, x:toCoord(r.x), y:toCoord(r.y),
-    blurb:r.blurb, website:r.website, color:"var(--mustard)"
+    blurb:r.blurb, website:r.website, logo:r.logo, color:"var(--mustard)"
   }));
   schedule = scRows.filter(r=>r.title).map(r=>({time:r.time, title:r.title, loc:r.location, track:r.track || "Schedule"}));
-  speakers = skRows.filter(r=>r.name).map(r=>({name:r.name, role:r.role, company:r.company, bio:r.bio, session:r.session}));
+  speakers = skRows.filter(r=>r.name).map(r=>({name:r.name, role:r.role, company:r.company, bio:r.bio, session:r.session, photo:r.photo}));
 
   document.getElementById("brandSub").textContent = ev.sub;
   document.getElementById("exhibitorNote").textContent = ev.exhibitorNote;
@@ -629,8 +649,11 @@ document.getElementById("switchEvent").addEventListener("click", ()=>{
 });
 
 /* ---------------- RENDER ---------------- */
-function thumbHTML(color){
-  return `<div class="thumb" style="background:${color}"><div class="hole"></div></div>`;
+function thumbHTML(color, photoUrl, innerHTML){
+  if(photoUrl){
+    return `<div class="thumb thumb-photo" style="background:${color}"><img src="${photoUrl}" alt="" loading="lazy" onerror="this.style.display='none'"></div>`;
+  }
+  return `<div class="thumb" style="background:${color}">${innerHTML || '<div class="hole"></div>'}</div>`;
 }
 
 function renderAll(){
@@ -649,7 +672,7 @@ function renderExhibitors(){
     const el = document.createElement("div");
     el.className = "card";
     el.innerHTML = `
-      ${thumbHTML(e.color)}
+      ${thumbHTML(e.color, e.photo)}
       <div class="card-body">
         <div class="card-title">#${e.id} · ${e.name}</div>
         <div class="card-sub">${e.cat || ""}</div>
@@ -676,7 +699,7 @@ function renderSponsors(){
       const el = document.createElement("div");
       el.className = "card";
       el.innerHTML = `
-        ${thumbHTML(s.color)}
+        ${thumbHTML(s.color, s.logo)}
         <div class="card-body">
           <div class="card-title">${s.name}</div>
           <div class="card-sub">Booth #${s.id}</div>
@@ -740,10 +763,11 @@ function renderSpeakers(){
   speakers.forEach(p=>{
     const initials = p.name.split(" ").map(w=>w[0]).join("");
     const roleLine = [p.role, p.company].filter(Boolean).join(", ");
+    const initialsHTML = `<span style="font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:16px;">${initials}</span>`;
     const el = document.createElement("div");
     el.className = "card";
     el.innerHTML = `
-      <div class="thumb" style="background:var(--lox); font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:16px;">${initials}</div>
+      ${thumbHTML("var(--lox)", p.photo, initialsHTML)}
       <div class="card-body">
         <div class="card-title">${p.name}</div>
         <div class="card-sub">${roleLine}</div>
@@ -861,10 +885,18 @@ const sheet = document.getElementById("sheet");
 const scrim = document.getElementById("scrim");
 const sheetContent = document.getElementById("sheetContent");
 
+function heroHTML(color, photoUrl, innerHTML){
+  if(photoUrl){
+    return `<div class="sheet-hero" style="background:${color}"><img src="${photoUrl}" alt="" onerror="this.style.display='none'"></div>`;
+  }
+  return `<div class="sheet-hero" style="background:${color}">${innerHTML || '<div class="hole"></div>'}</div>`;
+}
+
 function openSheet(item, kind){
   const kicker = kind === "sponsor" ? item.tier : item.cat;
+  const heroPhoto = kind === "sponsor" ? item.logo : item.photo;
   sheetContent.innerHTML = `
-    <div class="sheet-hero" style="background:${item.color}"><div class="hole"></div></div>
+    ${heroHTML(item.color, heroPhoto)}
     <div class="sheet-kicker">${kind === "sponsor" ? "Sponsor" : "Exhibitor"} · Booth #${item.id}</div>
     <div class="sheet-title">${item.name}</div>
     <div class="sheet-meta">${kicker || ""}</div>
@@ -873,7 +905,7 @@ function openSheet(item, kind){
       <div class="sheet-offering">
         <div class="sheet-offering-label">Featured at the booth</div>
         <div class="card" style="cursor:default;">
-          ${thumbHTML(item.color)}
+          ${thumbHTML(item.color, item.offeringphoto)}
           <div class="card-body"><div class="card-title" style="font-size:13.5px;">${item.offering}</div></div>
         </div>
       </div>` : ``}
@@ -885,8 +917,8 @@ function openSheet(item, kind){
   document.getElementById("btnLocate").addEventListener("click", ()=>{
     closeSheet();
     showView("map");
-    document.querySelectorAll(".pin").forEach(p=>p.classList.remove("selected"));
-    const pin = document.querySelector(`.pin[data-id="${item.id}"]`);
+    document.querySelectorAll(".pin, .map-pin").forEach(p=>p.classList.remove("selected"));
+    const pin = document.querySelector(`.pin[data-id="${item.id}"], .map-pin[data-id="${item.id}"]`);
     if(pin) pin.classList.add("selected");
   });
   sheet.classList.add("show");
@@ -895,9 +927,10 @@ function openSheet(item, kind){
 
 function openSpeakerSheet(p){
   const initials = p.name.split(" ").map(w=>w[0]).join("");
+  const initialsHTML = `<span style="font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:30px;">${initials}</span>`;
   const roleLine = [p.role, p.company].filter(Boolean).join(", ");
   sheetContent.innerHTML = `
-    <div class="sheet-hero" style="background:var(--lox); font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:30px;">${initials}</div>
+    ${heroHTML("var(--lox)", p.photo, initialsHTML)}
     <div class="sheet-kicker">Speaker</div>
     <div class="sheet-title">${p.name}</div>
     <div class="sheet-meta">${roleLine}</div>
