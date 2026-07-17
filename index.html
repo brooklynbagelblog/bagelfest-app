@@ -133,6 +133,24 @@
     box-shadow:var(--shadow);
   }
   svg#venueMap{width:100%; height:auto; display:block; touch-action:manipulation;}
+
+  .map-image-wrap{position:relative; width:100%; border-radius:12px; overflow:hidden;}
+  .map-image-wrap img{width:100%; display:block;}
+  .pin-layer{position:absolute; inset:0;}
+  .map-pin{
+    position:absolute;
+    width:26px; height:26px;
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-weight:700; font-size:10px; color:var(--paper);
+    cursor:pointer;
+    box-shadow:0 0 0 2px rgba(255,255,255,0.9), 0 2px 5px rgba(36,26,16,0.35);
+    transition:transform .12s ease;
+  }
+  .map-pin:active{transform:translate(-50%,-50%) scale(1.1);}
+  .map-pin.selected{box-shadow:0 0 0 3px var(--ink), 0 2px 6px rgba(36,26,16,0.4); transform:translate(-50%,-50%) scale(1.15);}
   .pin{cursor:pointer;}
   .pin circle.dot{transition: r .12s ease, filter .12s ease;}
   .pin:active circle.dot, .pin.selected circle.dot{filter:brightness(1.12);}
@@ -354,7 +372,11 @@
       <div class="section-title">Venue map</div>
       <div class="section-note">Tap any pin to see who's there. Numbers match the exhibitor &amp; sponsor directories.</div>
       <div class="map-wrap">
-        <svg id="venueMap" viewBox="0 0 380 460"></svg>
+        <div class="map-image-wrap" id="mapImageWrap">
+          <img id="mapImage" alt="Venue map">
+          <div class="pin-layer" id="pinLayer"></div>
+        </div>
+        <svg id="venueMap" viewBox="0 0 380 460" style="display:none;"></svg>
       </div>
       <div class="legend">
         <div class="legend-item"><span class="legend-swatch" style="background:var(--crust)"></span>Exhibitor</div>
@@ -439,8 +461,11 @@
      Schedule:   time, title, location, track   (track: e.g. Main Stage,
                  Industry Panels, Sessions — sessions are grouped by track)
      Speakers:   name, role, company, bio, session
-   x / y are map-pin positions (0-380 horizontal, 0-460 vertical) placed
-   once per event when the floor plan is finalized.
+   x / y are pin positions given as PERCENTAGES (0-100) of the map image's
+   width/height — e.g. a booth centered a third of the way across and near
+   the top would be x:33, y:12. Place them by eye against the venue map
+   image, once per event. If an event has no map image set below, the app
+   falls back to a simple stylized schematic instead.
    ========================================================================= */
 
 const EVENTS = {
@@ -449,6 +474,7 @@ const EVENTS = {
     sub: "Citi Field · Nov 15, 2026",
     exhibitorNote: "68 bagel makers, tool vendors & bakeries.",
     scheduleNote: "Saturday, November 15 — Citi Field",
+    mapImage: "venue-map.png",
     sheetUrls: {
       exhibitors: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=0&single=true&output=csv",
       sponsors: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=1654003434&single=true&output=csv",
@@ -457,19 +483,19 @@ const EVENTS = {
     },
     fallback: {
       exhibitors: `id,name,category,x,y,blurb,offering
-1,Kettle & Crust,Bakery · Boiled + Baked,70,120,"A father-daughter bakery from Riverdale hand-rolling and kettle-boiling small batches every morning.",Malted Rye Bagel
-2,Schmear Theory,Spreads & Schmears,150,90,"A schmear-only lab testing flavor combinations most shops won't touch.",Burnt Orange Cream Cheese Flight
-3,The Lox Exchange,Smoked Fish,230,70,"Third-generation smokehouse curing and slicing lox to order all day.",Hand-Sliced Nova Lox Board
-4,Everything But…,Seasoning & Toppings,305,110,"A spice company that reverse-engineered the everything-bagel blend.",Everything Bagel Breakfast Sandwich
-5,Brooklyn Boil Co.,Bakery Equipment,305,280,"Small-batch kettle and deck-oven builders for independent shops.",Live Kettle-Boil Demo
-6,Mama Yala's Bagels,Bakery · Wood-Fired,80,300,"Queens institution known for their wood-fired boards.",Za'atar Bagel with Labneh
-7,Flour City Milling,Ingredients,150,340,"Upstate mill supplying high-gluten bagel flour.",Flour Tasting Bar
-8,The Toast Line,Café Concept,230,360,"A fast-casual concept turning day-old bagels into griddled sandwiches.",Day-Old Bagel Melt`,
+1,Kettle & Crust,Bakery · Boiled + Baked,18,30,"A father-daughter bakery from Riverdale hand-rolling and kettle-boiling small batches every morning.",Malted Rye Bagel
+2,Schmear Theory,Spreads & Schmears,35,18,"A schmear-only lab testing flavor combinations most shops won't touch.",Burnt Orange Cream Cheese Flight
+3,The Lox Exchange,Smoked Fish,55,15,"Third-generation smokehouse curing and slicing lox to order all day.",Hand-Sliced Nova Lox Board
+4,Everything But…,Seasoning & Toppings,75,22,"A spice company that reverse-engineered the everything-bagel blend.",Everything Bagel Breakfast Sandwich
+5,Brooklyn Boil Co.,Bakery Equipment,78,58,"Small-batch kettle and deck-oven builders for independent shops.",Live Kettle-Boil Demo
+6,Mama Yala's Bagels,Bakery · Wood-Fired,20,62,"Queens institution known for their wood-fired boards.",Za'atar Bagel with Labneh
+7,Flour City Milling,Ingredients,38,72,"Upstate mill supplying high-gluten bagel flour.",Flour Tasting Bar
+8,The Toast Line,Café Concept,58,78,"A fast-casual concept turning day-old bagels into griddled sandwiches.",Day-Old Bagel Melt`,
       sponsors: `id,tier,name,x,y,blurb,website
-101,Presenting Sponsor,Empire Bagel Supply,190,40,"BagelFest's presenting sponsor for four years running.",https://example.com/empire
-102,Gold Sponsor,All Bake Technologies,340,200,"Maker of the deck ovens used on the demo stage.",https://example.com/allbake
-103,Gold Sponsor,CF Hospitality,40,200,"Citi Field's in-house hospitality group.",https://example.com/cfhospitality
-104,Silver Sponsor,Boro Cream Cheese Co.,190,420,"Small-batch cream cheese supplying every schmear station.",https://example.com/boro`,
+101,Presenting Sponsor,Empire Bagel Supply,50,8,"BagelFest's presenting sponsor for four years running.",https://example.com/empire
+102,Gold Sponsor,All Bake Technologies,85,42,"Maker of the deck ovens used on the demo stage.",https://example.com/allbake
+103,Gold Sponsor,CF Hospitality,12,42,"Citi Field's in-house hospitality group.",https://example.com/cfhospitality
+104,Silver Sponsor,Boro Cream Cheese Co.,50,92,"Small-batch cream cheese supplying every schmear station.",https://example.com/boro`,
       schedule: `time,title,location,track
 9:00,Gates Open,Main Concourse,Main Stage
 9:30,Opening Remarks — New York's Bagel Ambassador,Main Stage,Main Stage
@@ -510,12 +536,13 @@ Jordan Reyes,Owner,Sunset Bagel Bar,"Jordan brought East-Coast steam-baking tech
 };
 
 let currentEventKey = "ny2026";
-let usingLiveData = false;
+let currentMapImage = null;
 
 /* ---------------- LOAD ---------------- */
 const PARSE_OPTS = {header:true, skipEmptyLines:true, transformHeader: h => h.trim().toLowerCase()};
+let liveStatus = {exhibitors:false, sponsors:false, schedule:false, speakers:false};
 
-async function fetchCsv(url, fallbackText){
+async function fetchCsv(url, fallbackText, key){
   if(url){
     try{
       const res = await fetch(url);
@@ -523,35 +550,42 @@ async function fetchCsv(url, fallbackText){
         const text = await res.text();
         const parsed = Papa.parse(text, PARSE_OPTS).data;
         if(parsed.length){
-          usingLiveData = true;
+          liveStatus[key] = true;
           return parsed;
         }
       }
     }catch(e){ /* fall through to sample data */ }
   }
+  liveStatus[key] = false;
   return Papa.parse(fallbackText, PARSE_OPTS).data;
+}
+
+function toCoord(v){
+  if(v===undefined || v===null || String(v).trim()==="") return "";
+  const n = Number(v);
+  return isNaN(n) ? "" : n;
 }
 
 let exhibitors = [], sponsors = [], schedule = [], speakers = [];
 
 async function loadEvent(key){
-  usingLiveData = false;
+  liveStatus = {exhibitors:false, sponsors:false, schedule:false, speakers:false};
   const ev = EVENTS[key];
   document.getElementById("dataNoteText").textContent = "Loading data…";
 
   const [exRows, spRows, scRows, skRows] = await Promise.all([
-    fetchCsv(ev.sheetUrls.exhibitors, ev.fallback.exhibitors),
-    fetchCsv(ev.sheetUrls.sponsors, ev.fallback.sponsors),
-    fetchCsv(ev.sheetUrls.schedule, ev.fallback.schedule),
-    fetchCsv(ev.sheetUrls.speakers, ev.fallback.speakers)
+    fetchCsv(ev.sheetUrls.exhibitors, ev.fallback.exhibitors, "exhibitors"),
+    fetchCsv(ev.sheetUrls.sponsors, ev.fallback.sponsors, "sponsors"),
+    fetchCsv(ev.sheetUrls.schedule, ev.fallback.schedule, "schedule"),
+    fetchCsv(ev.sheetUrls.speakers, ev.fallback.speakers, "speakers")
   ]);
 
   exhibitors = exRows.filter(r=>r.name).map(r=>({
-    id:r.id, name:r.name, cat:r.category, x:+r.x, y:+r.y,
+    id:r.id, name:r.name, cat:r.category, x:toCoord(r.x), y:toCoord(r.y),
     blurb:r.blurb, offering:r.offering, color:"var(--crust)"
   }));
   sponsors = spRows.filter(r=>r.name).map(r=>({
-    id:r.id, tier:r.tier, name:r.name, x:+r.x, y:+r.y,
+    id:r.id, tier:r.tier, name:r.name, x:toCoord(r.x), y:toCoord(r.y),
     blurb:r.blurb, website:r.website, color:"var(--mustard)"
   }));
   schedule = scRows.filter(r=>r.title).map(r=>({time:r.time, title:r.title, loc:r.location, track:r.track || "Schedule"}));
@@ -560,12 +594,19 @@ async function loadEvent(key){
   document.getElementById("brandSub").textContent = ev.sub;
   document.getElementById("exhibitorNote").textContent = ev.exhibitorNote;
   document.getElementById("scheduleNote").textContent = ev.scheduleNote;
+  currentMapImage = ev.mapImage || null;
 
   const noteEl = document.getElementById("dataNote");
-  noteEl.classList.toggle("live", usingLiveData);
-  document.getElementById("dataNoteText").textContent = usingLiveData
-    ? "Live from connected spreadsheet"
-    : "Sample data — connect a Google Sheet to go live";
+  const liveCount = Object.values(liveStatus).filter(Boolean).length;
+  noteEl.classList.toggle("live", liveCount === 4);
+  if(liveCount === 4){
+    document.getElementById("dataNoteText").textContent = "Live from connected spreadsheet";
+  } else if(liveCount === 0){
+    document.getElementById("dataNoteText").textContent = "Sample data — connect a Google Sheet to go live";
+  } else {
+    const liveTabs = Object.keys(liveStatus).filter(k=>liveStatus[k]).join(", ");
+    document.getElementById("dataNoteText").textContent = `Live: ${liveTabs} — others on sample data`;
+  }
 
   renderAll();
 }
@@ -732,7 +773,7 @@ function getComputedColor(varStr){
   return c;
 }
 
-function drawPin(item){
+function drawSchematicPin(item){
   const g = makeEl("g", {class:"pin", "data-id":item.id});
   const ring = makeEl("circle", {class:"ring", cx:item.x, cy:item.y, r:15, fill:"none", stroke:getComputedColor(item.color), "stroke-width":2});
   const dot = makeEl("circle", {class:"dot", cx:item.x, cy:item.y, r:12, fill:getComputedColor(item.color)});
@@ -748,7 +789,9 @@ function drawPin(item){
   svg.appendChild(g);
 }
 
-function renderMap(){
+function renderSchematicMap(){
+  document.getElementById("mapImageWrap").style.display = "none";
+  svg.style.display = "block";
   svg.innerHTML = "";
   const base = makeEl("g", {});
   base.innerHTML = `
@@ -770,9 +813,47 @@ function renderMap(){
     svg.appendChild(t);
   });
 
-  exhibitors.filter(e=>e.x && e.y).forEach(drawPin);
-  sponsors.filter(s=>s.x && s.y).forEach(drawPin);
-  drawPin({id:"stage", x:190, y:255, color:"var(--lox)", isStage:true});
+  exhibitors.filter(e=>e.x && e.y).forEach(drawSchematicPin);
+  sponsors.filter(s=>s.x && s.y).forEach(drawSchematicPin);
+  drawSchematicPin({id:"stage", x:190, y:255, color:"var(--lox)", isStage:true});
+}
+
+function drawImagePin(item){
+  const layer = document.getElementById("pinLayer");
+  const bg = getComputedColor(item.color);
+  const el = document.createElement("div");
+  el.className = "map-pin";
+  el.dataset.id = item.id;
+  el.style.left = item.x + "%";
+  el.style.top = item.y + "%";
+  el.style.background = bg;
+  el.textContent = item.isStage ? "★" : item.id;
+  el.addEventListener("click", ()=>{
+    document.querySelectorAll(".map-pin").forEach(p=>p.classList.remove("selected"));
+    el.classList.add("selected");
+    if(item.isStage){ openStageSheet(); }
+    else { openSheet(item, item.tier ? "sponsor" : "exhibitor"); }
+  });
+  layer.appendChild(el);
+}
+
+function renderImageMap(){
+  svg.style.display = "none";
+  const wrap = document.getElementById("mapImageWrap");
+  wrap.style.display = "block";
+  document.getElementById("mapImage").src = currentMapImage;
+  document.getElementById("pinLayer").innerHTML = "";
+
+  exhibitors.filter(e=>e.x!=="" && e.y!=="" && !isNaN(e.x) && !isNaN(e.y)).forEach(drawImagePin);
+  sponsors.filter(s=>s.x!=="" && s.y!=="" && !isNaN(s.x) && !isNaN(s.y)).forEach(drawImagePin);
+}
+
+function renderMap(){
+  if(currentMapImage){
+    renderImageMap();
+  } else {
+    renderSchematicMap();
+  }
 }
 
 /* ---------------- BOTTOM SHEET ---------------- */
