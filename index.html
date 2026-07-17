@@ -436,8 +436,9 @@
    Required columns per tab:
      Exhibitors: id, name, category, x, y, blurb, offering
      Sponsors:   id, tier, name, x, y, blurb, website
-     Schedule:   time, title, location
-     Speakers:   name, role, session
+     Schedule:   time, title, location, track   (track: e.g. Main Stage,
+                 Industry Panels, Sessions — sessions are grouped by track)
+     Speakers:   name, role, company, bio, session
    x / y are map-pin positions (0-380 horizontal, 0-460 vertical) placed
    once per event when the floor plan is finalized.
    ========================================================================= */
@@ -450,9 +451,9 @@ const EVENTS = {
     scheduleNote: "Saturday, November 15 — Citi Field",
     sheetUrls: {
       exhibitors: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=0&single=true&output=csv",
-      sponsors: "",
-      schedule: "",
-      speakers: ""
+      sponsors: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=1654003434&single=true&output=csv",
+      schedule: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=160843952&single=true&output=csv",
+      speakers: "https://docs.google.com/spreadsheets/d/e/2PACX-1vToO6uqJkK6i79vvXTgRmV9MaGz092OZkGXUq9o2kUytudIPjCr-VU-_RSwOc6Rs9x2a62r4OvkHIIf/pub?gid=1923428583&single=true&output=csv"
     },
     fallback: {
       exhibitors: `id,name,category,x,y,blurb,offering
@@ -469,20 +470,20 @@ const EVENTS = {
 102,Gold Sponsor,All Bake Technologies,340,200,"Maker of the deck ovens used on the demo stage.",https://example.com/allbake
 103,Gold Sponsor,CF Hospitality,40,200,"Citi Field's in-house hospitality group.",https://example.com/cfhospitality
 104,Silver Sponsor,Boro Cream Cheese Co.,190,420,"Small-batch cream cheese supplying every schmear station.",https://example.com/boro`,
-      schedule: `time,title,location
-9:00,Gates Open,Main Concourse
-9:30,Opening Remarks — New York's Bagel Ambassador,Main Stage
-10:15,Panel: Scaling a Bagel Shop Without Losing the Boil,Main Stage
-11:00,Live Demo: Wood-Fired vs. Deck Oven,Demo Stage
-12:30,Exhibitor Floor Peak Hours,Main Concourse
-1:15,Panel: The Everything Bagel Reinvented,Main Stage
-2:30,Tasting Bracket Finals,Demo Stage
-4:00,Closing Toast & Awards,Main Stage`,
-      speakers: `name,role,session
-Rena Okafor,"Owner, Kettle & Crust",Scaling a Bagel Shop Without Losing the Boil
-Dov Feingold,"Founder, Schmear Theory",The Everything Bagel Reinvented
-Priya Anand,"Head Miller, Flour City Milling",Wood-Fired vs. Deck Oven
-Marcus Choi,"VP, All Bake Technologies",Wood-Fired vs. Deck Oven`
+      schedule: `time,title,location,track
+9:00,Gates Open,Main Concourse,Main Stage
+9:30,Opening Remarks — New York's Bagel Ambassador,Main Stage,Main Stage
+4:00,Closing Toast & Awards,Main Stage,Main Stage
+10:15,Panel: Scaling a Bagel Shop Without Losing the Boil,Main Stage,Industry Panels
+1:15,Panel: The Everything Bagel Reinvented,Main Stage,Industry Panels
+11:00,Live Demo: Wood-Fired vs. Deck Oven,Demo Stage,Sessions
+12:30,Exhibitor Floor Peak Hours,Main Concourse,Sessions
+2:30,Tasting Bracket Finals,Demo Stage,Sessions`,
+      speakers: `name,role,company,bio,session
+Rena Okafor,Owner,Kettle & Crust,"Rena co-founded Kettle & Crust with her father in 2014 after years working bakery lines across Riverdale. She's spent the last three years focused on scaling wholesale without losing the small-batch boil.",Scaling a Bagel Shop Without Losing the Boil
+Dov Feingold,Founder,Schmear Theory,"Dov left a career in flavor R&D to start a schmear-only lab, obsessively testing cream cheese pairings most shops wouldn't touch.",The Everything Bagel Reinvented
+Priya Anand,Head Miller,Flour City Milling,"Priya oversees milling for Flour City's high-gluten bagel flour line, supplying independent shops across three states.",Wood-Fired vs. Deck Oven
+Marcus Choi,VP of Sales,All Bake Technologies,"Marcus leads sales for All Bake's deck-oven line and works directly with independent bakeries on equipment upgrades.",Wood-Fired vs. Deck Oven`
     }
   },
   "west": {
@@ -498,12 +499,12 @@ Marcus Choi,"VP, All Bake Technologies",Wood-Fired vs. Deck Oven`
 3,Pacific Smoke House,Smoked Fish,300,180,"Salmon smoked in-house daily using Pacific Northwest cedar.",Cedar-Smoked Salmon Board`,
       sponsors: `id,tier,name,x,y,blurb,website
 101,Presenting Sponsor,Golden State Milling,190,40,"BagelFest West's founding presenting sponsor.",https://example.com/goldenstate`,
-      schedule: `time,title,location
-10:00,Gates Open,Main Concourse
-10:30,Opening Remarks,Main Stage
-11:30,Panel: Bagels Outside New York,Main Stage`,
-      speakers: `name,role,session
-Jordan Reyes,"Owner, Sunset Bagel Bar",Bagels Outside New York`
+      schedule: `time,title,location,track
+10:00,Gates Open,Main Concourse,Main Stage
+10:30,Opening Remarks,Main Stage,Main Stage
+11:30,Panel: Bagels Outside New York,Main Stage,Industry Panels`,
+      speakers: `name,role,company,bio,session
+Jordan Reyes,Owner,Sunset Bagel Bar,"Jordan brought East-Coast steam-baking technique to LA, adapting the process for a much drier climate.",Bagels Outside New York`
     }
   }
 };
@@ -553,8 +554,8 @@ async function loadEvent(key){
     id:r.id, tier:r.tier, name:r.name, x:+r.x, y:+r.y,
     blurb:r.blurb, website:r.website, color:"var(--mustard)"
   }));
-  schedule = scRows.filter(r=>r.title).map(r=>({time:r.time, title:r.title, loc:r.location}));
-  speakers = skRows.filter(r=>r.name).map(r=>({name:r.name, role:r.role, session:r.session}));
+  schedule = scRows.filter(r=>r.title).map(r=>({time:r.time, title:r.title, loc:r.location, track:r.track || "Schedule"}));
+  speakers = skRows.filter(r=>r.name).map(r=>({name:r.name, role:r.role, company:r.company, bio:r.bio, session:r.session}));
 
   document.getElementById("brandSub").textContent = ev.sub;
   document.getElementById("exhibitorNote").textContent = ev.exhibitorNote;
@@ -646,21 +647,49 @@ function renderSponsors(){
   });
 }
 
+const TRACK_ORDER = ["Main Stage", "Industry Panels", "Sessions"];
+
 function renderSchedule(){
   const list = document.getElementById("scheduleList");
   list.innerHTML = "";
   if(!schedule.length){ list.innerHTML = `<div class="empty">No schedule loaded yet.</div>`; return; }
-  schedule.forEach(s=>{
-    const el = document.createElement("div");
-    el.className = "sched-item";
-    el.innerHTML = `
-      <div class="sched-time">${s.time}</div>
-      <div>
-        <div class="sched-title">${s.title}</div>
-        <div class="sched-loc">${s.loc || ""}</div>
-      </div>`;
-    list.appendChild(el);
+
+  const tracksPresent = [...new Set(schedule.map(s=>s.track))];
+  const orderedTracks = [
+    ...TRACK_ORDER.filter(t=>tracksPresent.includes(t)),
+    ...tracksPresent.filter(t=>!TRACK_ORDER.includes(t))
+  ];
+
+  orderedTracks.forEach(track=>{
+    const head = document.createElement("div");
+    head.className = "tier-head";
+    head.textContent = track;
+    list.appendChild(head);
+
+    const items = schedule.filter(s=>s.track===track)
+      .sort((a,b)=> timeToMinutes(a.time) - timeToMinutes(b.time));
+
+    items.forEach(s=>{
+      const el = document.createElement("div");
+      el.className = "sched-item";
+      el.innerHTML = `
+        <div class="sched-time">${s.time}</div>
+        <div>
+          <div class="sched-title">${s.title}</div>
+          <div class="sched-loc">${s.loc || ""}</div>
+        </div>`;
+      list.appendChild(el);
+    });
   });
+}
+
+function timeToMinutes(t){
+  if(!t) return 0;
+  const m = t.match(/(\d+):(\d+)/);
+  if(!m) return 0;
+  let h = parseInt(m[1],10), mins = parseInt(m[2],10);
+  if(h < 7) h += 12; // treat early hours (e.g. "1:15") as PM for a single-day event
+  return h*60+mins;
 }
 
 function renderSpeakers(){
@@ -669,16 +698,18 @@ function renderSpeakers(){
   if(!speakers.length){ list.innerHTML = `<div class="empty">No speakers loaded yet.</div>`; return; }
   speakers.forEach(p=>{
     const initials = p.name.split(" ").map(w=>w[0]).join("");
+    const roleLine = [p.role, p.company].filter(Boolean).join(", ");
     const el = document.createElement("div");
     el.className = "card";
-    el.style.cursor = "default";
     el.innerHTML = `
       <div class="thumb" style="background:var(--lox); font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:16px;">${initials}</div>
       <div class="card-body">
         <div class="card-title">${p.name}</div>
-        <div class="card-sub">${p.role || ""}</div>
+        <div class="card-sub">${roleLine}</div>
         ${p.session ? `<span class="card-tag" style="color:var(--crust); background:rgba(122,74,34,0.12);">${p.session}</span>` : ""}
-      </div>`;
+      </div>
+      <div class="chevron">›</div>`;
+    el.addEventListener("click", ()=> openSpeakerSheet(p));
     list.appendChild(el);
   });
 }
@@ -777,6 +808,27 @@ function openSheet(item, kind){
     const pin = document.querySelector(`.pin[data-id="${item.id}"]`);
     if(pin) pin.classList.add("selected");
   });
+  sheet.classList.add("show");
+  scrim.classList.add("show");
+}
+
+function openSpeakerSheet(p){
+  const initials = p.name.split(" ").map(w=>w[0]).join("");
+  const roleLine = [p.role, p.company].filter(Boolean).join(", ");
+  sheetContent.innerHTML = `
+    <div class="sheet-hero" style="background:var(--lox); font-family:'Big Shoulders Display'; font-weight:700; color:var(--paper); font-size:30px;">${initials}</div>
+    <div class="sheet-kicker">Speaker</div>
+    <div class="sheet-title">${p.name}</div>
+    <div class="sheet-meta">${roleLine}</div>
+    <div class="sheet-desc">${p.bio || ""}</div>
+    ${p.session ? `
+      <div class="sheet-offering">
+        <div class="sheet-offering-label">Speaking at</div>
+        <div class="card" style="cursor:default;">
+          <div class="card-body"><div class="card-title" style="font-size:13.5px;">${p.session}</div></div>
+        </div>
+      </div>` : ``}
+  `;
   sheet.classList.add("show");
   scrim.classList.add("show");
 }
